@@ -16,8 +16,8 @@
 
 package de.tomgrill.gdxdialogs.ios.dialogs;
 
-import org.robovm.apple.uikit.UIActivityIndicatorView;
-import org.robovm.apple.uikit.UIAlertView;
+import org.robovm.apple.uikit.UIAlertController;
+import org.robovm.apple.uikit.UIAlertControllerStyle;
 
 import com.badlogic.gdx.Gdx;
 
@@ -26,8 +26,7 @@ import de.tomgrill.gdxdialogs.core.dialogs.GDXProgressDialog;
 
 public class IOSGDXProgressDialog implements GDXProgressDialog {
 
-	private UIAlertView alertView;
-	private UIActivityIndicatorView indicator;
+	private UIAlertController alertController;
 
 	private String title = "";
 	private String message = "";
@@ -49,48 +48,30 @@ public class IOSGDXProgressDialog implements GDXProgressDialog {
 
 	@Override
 	public GDXProgressDialog show() {
-		if (alertView == null) {
+		if (alertController == null) {
 			throw new RuntimeException(GDXProgressDialog.class.getSimpleName() + " has not been build. Use build() before show().");
 		}
 		Gdx.app.debug(GDXDialogsVars.LOG_TAG, IOSGDXProgressDialog.class.getSimpleName() + " now shown.");
-		alertView.show();
+		IOSAlertPresenter.present(alertController);
 		return this;
 	}
 
 	@Override
 	public GDXProgressDialog dismiss() {
-		if (alertView == null) {
+		if (alertController == null) {
 			throw new RuntimeException(GDXProgressDialog.class.getSimpleName() + " has not been build. Use build() before dismiss().");
 		}
 		Gdx.app.debug(GDXDialogsVars.LOG_TAG, IOSGDXProgressDialog.class.getSimpleName() + " dismissed.");
-		alertView.dismiss(0, false);
+		IOSAlertPresenter.dismiss(alertController);
 		return this;
 	}
 
 	@Override
 	public GDXProgressDialog build() {
-		if (alertView == null) {
-
-			alertView = new UIAlertView();
-
-			alertView.setTitle(title);
-			alertView.setMessage(message);
-
-			// CGSize screenSize =
-			// UIScreen.getMainScreen().getBounds().getSize();
-
-			// indicator = new
-			// UIActivityIndicatorView(UIActivityIndicatorViewStyle.White);
-			// indicator.setFrame(new CGRect(0.0, 0.0, 40.0, 40.0));
-			//
-			// indicator.setCenter(new CGPoint(screenSize.getWidth() / 2f - 20f,
-			// screenSize.getWidth() / 2f - 50));
-			// indicator.startAnimating();
-			// alertView.addSubview(indicator);
-			// indicator.release();
-
+		if (alertController == null) {
+			// Without buttons, as before: dismiss() closes it
+			alertController = new UIAlertController(title, message, UIAlertControllerStyle.Alert);
 		}
-
 		return this;
 	}
 

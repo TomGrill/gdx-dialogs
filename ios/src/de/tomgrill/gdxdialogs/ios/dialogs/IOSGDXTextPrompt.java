@@ -16,203 +16,164 @@
 
 package de.tomgrill.gdxdialogs.ios.dialogs;
 
+import org.robovm.apple.foundation.NSRange;
+import org.robovm.apple.uikit.UIAlertAction;
+import org.robovm.apple.uikit.UIAlertActionStyle;
+import org.robovm.apple.uikit.UIAlertController;
+import org.robovm.apple.uikit.UIAlertControllerStyle;
+import org.robovm.apple.uikit.UITextField;
+import org.robovm.apple.uikit.UITextFieldDelegateAdapter;
+import org.robovm.objc.block.VoidBlock1;
+import org.robovm.rt.bro.annotation.ByVal;
+
 import com.badlogic.gdx.Gdx;
+
 import de.tomgrill.gdxdialogs.core.GDXDialogsVars;
 import de.tomgrill.gdxdialogs.core.dialogs.GDXTextPrompt;
 import de.tomgrill.gdxdialogs.core.listener.TextPromptListener;
-import org.robovm.apple.foundation.NSRange;
-import org.robovm.apple.uikit.*;
-import org.robovm.rt.bro.annotation.ByVal;
 
 public class IOSGDXTextPrompt implements GDXTextPrompt {
 
-    private String message = "";
-    private String title = "";
-    private String cancelLabel = "";
-    private String confirmLabel = "";
+	private String message = "";
+	private String title = "";
+	private String value = "";
+	private String cancelLabel = "";
+	private String confirmLabel = "";
 
-    private TextPromptListener listener;
+	private TextPromptListener listener;
 
-    private UIAlertView alertView;
+	private UIAlertController alertController;
 
-    private int maxLength = 16;
+	private int maxLength = 16;
 
-    private UIAlertViewStyle inputType = UIAlertViewStyle.PlainTextInput;
+	private boolean secureTextEntry = false;
 
-    public IOSGDXTextPrompt() {
-    }
+	public IOSGDXTextPrompt() {
+	}
 
-    @Override
-    public GDXTextPrompt show() {
+	@Override
+	public GDXTextPrompt show() {
+		if (alertController == null) {
+			throw new RuntimeException(GDXTextPrompt.class.getSimpleName() + " has not been build. Use build() before show().");
+		}
+		Gdx.app.debug(GDXDialogsVars.LOG_TAG, IOSGDXTextPrompt.class.getSimpleName() + " now shown.");
+		IOSAlertPresenter.present(alertController);
+		return this;
+	}
 
-        if (alertView == null) {
-            throw new RuntimeException(GDXTextPrompt.class.getSimpleName() + " has not been build. Use build() before show().");
-        }
-        Gdx.app.debug(GDXDialogsVars.LOG_TAG, IOSGDXTextPrompt.class.getSimpleName() + " now shown.");
-        alertView.show();
-        return this;
-    }
+	@Override
+	public GDXTextPrompt build() {
+		final UIAlertController controller = new UIAlertController(title, message, UIAlertControllerStyle.Alert);
 
-    @Override
-    public GDXTextPrompt build() {
+		controller.addTextField(new VoidBlock1<UITextField>() {
+			@Override
+			public void invoke(UITextField textField) {
+				textField.setText(value.length() > maxLength ? value.substring(0, maxLength) : value);
+				textField.setSecureTextEntry(secureTextEntry);
+				textField.setDelegate(new UITextFieldDelegateAdapter() {
+					@Override
+					public boolean shouldChangeCharacters(UITextField textField, @ByVal NSRange range, String additionalText) {
+						String text = textField.getText();
+						int currentLength = text == null ? 0 : text.length();
+						return currentLength - (int) range.getLength() + additionalText.length() <= maxLength;
+					}
+				});
+			}
+		});
 
-        if (alertView != null) {
-            alertView.dispose();
-        }
+		controller.addAction(new UIAlertAction(cancelLabel, UIAlertActionStyle.Cancel, new VoidBlock1<UIAlertAction>() {
+			@Override
+			public void invoke(UIAlertAction action) {
+				if (listener != null) {
+					Gdx.app.postRunnable(new Runnable() {
+						@Override
+						public void run() {
+							listener.cancel();
+						}
+					});
+				}
+			}
+		}));
 
-        UIAlertViewDelegateAdapter delegate = new UIAlertViewDelegateAdapter() {
+		controller.addAction(new UIAlertAction(confirmLabel, UIAlertActionStyle.Default, new VoidBlock1<UIAlertAction>() {
+			@Override
+			public void invoke(UIAlertAction action) {
+				if (listener != null) {
+					String text = controller.getTextFields().get(0).getText();
+					final String result = text == null ? "" : text;
+					Gdx.app.postRunnable(new Runnable() {
+						@Override
+						public void run() {
+							listener.confirm(result);
+						}
+					});
+				}
+			}
+		}));
 
-            @Override
-            public void didDismiss(UIAlertView alertView, long buttonIndex) {
-                if (listener != null) {
-                    if (buttonIndex == 0) {
-                        Gdx.app.postRunnable(new Runnable() {
-                            @Override
-                            public void run() {
-                                listener.cancel();
-                            }
-                        });
-                    }
+		alertController = controller;
+		return this;
+	}
 
-                    if (buttonIndex == 1) {
-                        UITextField textField = alertView.getTextField(0);
-                        final String result = textField.getText();
-                        Gdx.app.postRunnable(new Runnable() {
-                            @Override
-                            public void run() {
-                                listener.confirm(result);
-                            }
-                        });
-                    }
-                }
-            }
+	@Override
+	public GDXTextPrompt setTitle(CharSequence title) {
+		this.title = (String) title;
+		return this;
+	}
 
-            @Override
-            public void clicked(UIAlertView alertView, long buttonIndex) {
+	@Override
+	public GDXTextPrompt setMaxLength(int maxLength) {
+		if (maxLength < 1) {
+			throw new RuntimeException("Char limit must be >= 1");
+		}
+		this.maxLength = maxLength;
+		return this;
+	}
 
-            }
+	@Override
+	public GDXTextPrompt setMessage(CharSequence message) {
+		this.message = (String) message;
+		return this;
+	}
 
-            @Override
-            public void cancel(UIAlertView alertView) {
+	@Override
+	public GDXTextPrompt setValue(CharSequence inputTip) {
+		this.value = inputTip == null ? "" : inputTip.toString();
+		return this;
+	}
 
-            }
+	@Override
+	public GDXTextPrompt setCancelButtonLabel(CharSequence label) {
+		this.cancelLabel = (String) label;
+		return this;
+	}
 
-            @Override
-            public void willPresent(UIAlertView alertView) {
+	@Override
+	public GDXTextPrompt setConfirmButtonLabel(CharSequence label) {
+		this.confirmLabel = (String) label;
+		return this;
+	}
 
-            }
+	@Override
+	public GDXTextPrompt setTextPromptListener(TextPromptListener listener) {
+		this.listener = listener;
+		return this;
+	}
 
-            @Override
-            public void didPresent(UIAlertView alertView) {
+	@Override
+	public GDXTextPrompt setInputType(InputType inputType) {
+		secureTextEntry = inputType == InputType.PASSWORD;
+		return this;
+	}
 
-            }
-
-            @Override
-            public void willDismiss(UIAlertView alertView, long buttonIndex) {
-
-            }
-
-            @Override
-            public boolean shouldEnableFirstOtherButton(UIAlertView alertView) {
-                return false;
-            }
-
-        };
-
-        String[] otherButtons = new String[1];
-        otherButtons[0] = confirmLabel;
-
-        alertView = new UIAlertView(title, message, delegate, cancelLabel, otherButtons);
-
-        alertView.setAlertViewStyle(inputType);
-
-        UITextField uiTextField = alertView.getTextField(0);
-//		final UITextFieldDelegate ud = uiTextField.getDelegate();
-
-        uiTextField.setDelegate(new UITextFieldDelegateAdapter() {
-            @Override
-            public boolean shouldChangeCharacters(UITextField textField, @ByVal NSRange nsRange, String additionalText) {
-
-                if (textField.getText().length() + additionalText.length() > maxLength) {
-                    String oldText = textField.getText();
-                    String newText = oldText + additionalText;
-                    textField.setText(newText.substring(0, maxLength));
-                    return false;
-                }
-                return true;
-            }
-        });
-
-
-        return this;
-    }
-
-    @Override
-    public GDXTextPrompt setTitle(CharSequence title) {
-        this.title = (String) title;
-        return this;
-    }
-
-    @Override
-    public GDXTextPrompt setMaxLength(int maxLength) {
-        if (maxLength < 1) {
-            throw new RuntimeException("Char limit must be >= 1");
-        }
-        this.maxLength = maxLength;
-        return this;
-    }
-
-    @Override
-    public GDXTextPrompt setMessage(CharSequence message) {
-        this.message = (String) message;
-        return this;
-    }
-
-    @Override
-    public GDXTextPrompt setValue(CharSequence inputTip) {
-        return this;
-    }
-
-    @Override
-    public GDXTextPrompt setCancelButtonLabel(CharSequence label) {
-        this.cancelLabel = (String) label;
-        return this;
-    }
-
-    @Override
-    public GDXTextPrompt setConfirmButtonLabel(CharSequence label) {
-        this.confirmLabel = (String) label;
-        return this;
-    }
-
-    @Override
-    public GDXTextPrompt setTextPromptListener(TextPromptListener listener) {
-        this.listener = listener;
-        return this;
-    }
-
-    @Override
-    public GDXTextPrompt setInputType(InputType inputType) {
-        switch (inputType) {
-            case PLAIN_TEXT:
-                this.inputType = UIAlertViewStyle.PlainTextInput;
-                break;
-
-            case PASSWORD:
-                this.inputType = UIAlertViewStyle.SecureTextInput;
-                break;
-        }
-        return this;
-    }
-
-    @Override
-    public GDXTextPrompt dismiss() {
-        if (alertView == null) {
-            throw new RuntimeException(GDXTextPrompt.class.getSimpleName() + " has not been build. Use build() before dismiss().");
-        }
-        Gdx.app.debug(GDXDialogsVars.LOG_TAG, IOSGDXTextPrompt.class.getSimpleName() + " dismissed.");
-        alertView.dismiss(0, false);
-        return this;
-    }
+	@Override
+	public GDXTextPrompt dismiss() {
+		if (alertController == null) {
+			throw new RuntimeException(GDXTextPrompt.class.getSimpleName() + " has not been build. Use build() before dismiss().");
+		}
+		Gdx.app.debug(GDXDialogsVars.LOG_TAG, IOSGDXTextPrompt.class.getSimpleName() + " dismissed.");
+		IOSAlertPresenter.dismiss(alertController);
+		return this;
+	}
 
 }

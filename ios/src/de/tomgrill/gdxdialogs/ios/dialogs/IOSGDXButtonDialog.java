@@ -16,8 +16,11 @@
 
 package de.tomgrill.gdxdialogs.ios.dialogs;
 
-import org.robovm.apple.uikit.UIAlertView;
-import org.robovm.apple.uikit.UIAlertViewDelegateAdapter;
+import org.robovm.apple.uikit.UIAlertAction;
+import org.robovm.apple.uikit.UIAlertActionStyle;
+import org.robovm.apple.uikit.UIAlertController;
+import org.robovm.apple.uikit.UIAlertControllerStyle;
+import org.robovm.objc.block.VoidBlock1;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.utils.Array;
@@ -28,7 +31,7 @@ import de.tomgrill.gdxdialogs.core.listener.ButtonClickListener;
 
 public class IOSGDXButtonDialog implements GDXButtonDialog {
 
-	private UIAlertView alertView;
+	private UIAlertController alertController;
 
 	private String title = "";
 	private String message = "";
@@ -47,21 +50,21 @@ public class IOSGDXButtonDialog implements GDXButtonDialog {
 
 	@Override
 	public GDXButtonDialog show() {
-		if (alertView == null) {
+		if (alertController == null) {
 			throw new RuntimeException(GDXButtonDialog.class.getSimpleName() + " has not been build. Use build() before show().");
 		}
 		Gdx.app.debug(GDXDialogsVars.LOG_TAG, IOSGDXButtonDialog.class.getSimpleName() + " now shown.");
-		alertView.show();
+		IOSAlertPresenter.present(alertController);
 		return this;
 	}
 
 	@Override
 	public GDXButtonDialog dismiss() {
-		if (alertView == null) {
+		if (alertController == null) {
 			throw new RuntimeException(GDXButtonDialog.class.getSimpleName() + " has not been build. Use build() before show().");
 		}
 		Gdx.app.debug(GDXDialogsVars.LOG_TAG, IOSGDXButtonDialog.class.getSimpleName() + " dismissed.");
-		alertView.dismiss(-1, false);
+		IOSAlertPresenter.dismiss(alertController);
 		return this;
 	}
 
@@ -80,25 +83,12 @@ public class IOSGDXButtonDialog implements GDXButtonDialog {
 		return this;
 	}
 
-	private void performClickOnButton(long buttonIndex) {
+	private void performClickOnButton(final int buttonNr) {
 		if (listener != null) {
-
-			int buttonNr = (int) buttonIndex;
-
-			// swap first and second if we have 2 buttons
-			if (labels.size == 2) {
-				if (buttonIndex == 0) {
-					buttonNr = 1;
-				} else {
-					buttonNr = 0;
-				}
-			}
-
-			final int resultNr = buttonNr;
 			Gdx.app.postRunnable(new Runnable() {
 				@Override
 				public void run() {
-					listener.click(resultNr);
+					listener.click(buttonNr);
 				}
 			});
 		}
@@ -106,64 +96,19 @@ public class IOSGDXButtonDialog implements GDXButtonDialog {
 
 	@Override
 	public GDXButtonDialog build() {
+		alertController = new UIAlertController(title, message, UIAlertControllerStyle.Alert);
 
-		UIAlertViewDelegateAdapter delegate = new UIAlertViewDelegateAdapter() {
-
-			@Override
-			public void didDismiss(UIAlertView alertView, long buttonIndex) {
-				performClickOnButton(buttonIndex);
-			}
-
-			@Override
-			public void clicked(UIAlertView alertView, long buttonIndex) {
-
-			}
-
-			@Override
-			public void cancel(UIAlertView alertView) {
-
-			}
-
-			@Override
-			public void willPresent(UIAlertView alertView) {
-
-			}
-
-			@Override
-			public void didPresent(UIAlertView alertView) {
-
-			}
-
-			@Override
-			public void willDismiss(UIAlertView alertView, long buttonIndex) {
-
-			}
-
-			@Override
-			public boolean shouldEnableFirstOtherButton(UIAlertView alertView) {
-				return false;
-			}
-
-		};
-
-		String[] otherButtons = new String[labels.size - 1];
-
-		String firstButton = (String) labels.get(0);
-
-		if (labels.size == 2) {
-			firstButton = (String) labels.get(1);
-			otherButtons[0] = (String) labels.get(0);
+		// The buttons in the order they were added: the button number given to the listener is that order
+		for (int i = 0; i < labels.size; i++) {
+			final int buttonNr = i;
+			alertController.addAction(new UIAlertAction(labels.get(i).toString(), UIAlertActionStyle.Default,
+					new VoidBlock1<UIAlertAction>() {
+						@Override
+						public void invoke(UIAlertAction action) {
+							performClickOnButton(buttonNr);
+						}
+					}));
 		}
-
-		if (labels.size == 3) {
-			for (int i = 1; i < labels.size; i++) {
-				otherButtons[i - 1] = (String) labels.get(i);
-			}
-		}
-
-		alertView = new UIAlertView(title, message, delegate, firstButton, otherButtons);
-
-		// alertView.setCancelButtonIndex(2);
 
 		return this;
 	}
